@@ -30,12 +30,12 @@ The **AI Car Distance Radar** uses a webcam feed to detect vehicles (cars, truck
 
 ## How to Try It
 
-You can run this project locally or view it via the deployed link (e.g., on Netlify).
+You can view the live demo here: **[https://pkwentf.netlify.app/](https://pkwentf.netlify.app/)**
 
 ### Local Setup
 1.  Clone the repository:
     ```bash
-    git clone https://github.com/juergen874/Pkwentf.git
+    git clone https://github.com/juergen874/Cardistance.git
     ```
 2.  Open `index.html` in any modern web browser.
 3.  Allow camera access when prompted.
