@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Offline Auto-Detektor</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd"></script>
+    
+    <style>
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            margin: 0; 
+            background-color: #1a1a1a; 
+            color: white; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+        }
+        h2 { margin: 20px 0; color: #00ffcc; }
+        #wrapper { position: relative; width: 640px; height: 480px; box-shadow: 0 0 20px rgba(0,0,0,0.5); }
+        video, canvas { 
+            position: absolute; 
+            left: 0; 
+            top: 0; 
+            border-radius: 8px;
+        }
+        #status { 
+            margin-top: 15px; 
+            padding: 10px 20px; 
+            background: #333; 
+            border-radius: 20px;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+
+    <h2>AI Car Distance Radar</h2>
+    
+    <div id="wrapper">
+        <video id="webcam" autoplay playsinline width="640" height="480"></video>
+        <canvas id="overlay" width="640" height="480"></canvas>
+    </div>
+
+    <div id="status">Warte auf Modell-Download...</div>
+
+    <script>
+        const video = document.getElementById('webcam');
+        const canvas = document.getElementById('overlay');
+        const ctx = canvas.getContext('2d');
+        const statusDisplay = document.getElementById('status');
+
+        // Konstanten zur Distanzberechnung
+        const REAL_CAR_HEIGHT_METERS = 1.5; 
+        const FOCAL_LENGTH_ADJUSTER = 615; // Kalibrierungswert
+
+        async function init() {
+            try {
+                // 1. Modell laden
+                const model = await cocoSsd.load();
+                statusDisplay.innerText = "Modell geladen. Kamera wird gestartet...";
+
+                // 2. Kamera aktivieren
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: "environment" },
+                    audio: false
+                });
+                video.srcObject = stream;
+
+                video.onloadedmetadata = () => {
+                    statusDisplay.innerText = "System aktiv - Suche Fahrzeuge...";
+                    detectFrame(model);
+                };
+            } catch (err) {
+                statusDisplay.innerText = "Fehler: " + err.message + ". (Hinweis: Kamera benötigt oft HTTPS)";
+                console.error(err);
+            }
+        }
+
+        async function detectFrame(model) {
+            // Objekterkennung auf dem aktuellen Frame
+            const predictions = await model.detect(video);
+            
+            renderPredictions(predictions);
+            
+            // Endlosschleife für Echtzeit
+            requestAnimationFrame(() => detectFrame(model));
+        }
+
+        function renderPredictions(predictions) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            predictions.forEach(prediction => {
+                if (['car', 'truck', 'bus'].includes(prediction.class)) {
+                    const [x, y, width, height] = prediction.bbox;
+
+                    // Distanzschätzung basierend auf der vertikalen Höhe im Bild
+                    const distance = (REAL_CAR_HEIGHT_METERS * FOCAL_LENGTH_ADJUSTER) / height;
+
+                    // Box zeichnen
+                    ctx.strokeStyle = "#00ffcc";
+                    ctx.lineWidth = 4;
+                    ctx.strokeRect(x, y, width, height);
+
+                    // Hintergrund für Text
+                    ctx.fillStyle = "rgba(0, 255, 204, 0.7)";
+                    ctx.fillRect(x, y - 30, 140, 30);
+
+                    // Text (Klasse und Distanz)
+                    ctx.fillStyle = "#000";
+                    ctx.font = "bold 16px Arial";
+                    ctx.fillText(`${prediction.class}: ${distance.toFixed(2)}m`, x + 5, y - 10);
+                }
+            });
+        }
+
+        // Startvorgang
+        init();
+    </script>
+</body>
+</html>
+
